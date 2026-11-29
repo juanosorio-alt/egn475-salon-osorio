@@ -43,6 +43,11 @@ body {
   color: var(--pico-color);
 }
 
+.home-intro {
+  font-size: 1.25rem;
+  line-height: 1.6;
+}
+
 header nav strong {
   color: var(--pico-color);
 }
