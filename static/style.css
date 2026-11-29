@@ -1,0 +1,79 @@
+:root {
+  color-scheme: light;
+  --pico-background-color: #faf7f1;
+  --pico-color: #20343b;
+  --pico-muted-color: #53676d;
+  --pico-muted-border-color: #d7e1de;
+  --pico-primary: #006f73;
+  --pico-primary-background: #007f83;
+  --pico-primary-border: #007f83;
+  --pico-primary-underline: rgba(0, 111, 115, 0.5);
+  --pico-primary-hover: #005c61;
+  --pico-primary-hover-background: #00696e;
+  --pico-primary-hover-border: #00696e;
+  --pico-primary-hover-underline: #005c61;
+  --pico-primary-focus: rgba(0, 127, 131, 0.25);
+  --pico-primary-inverse: #ffffff;
+  --pico-secondary: #075e61;
+  --pico-secondary-background: #e4f4f1;
+  --pico-secondary-border: #8bbdb7;
+  --pico-secondary-hover: #064d50;
+  --pico-secondary-hover-background: #cfe9e5;
+  --pico-secondary-hover-border: #6ea8a1;
+  --pico-secondary-focus: rgba(0, 111, 115, 0.2);
+  --pico-secondary-inverse: #173c3d;
+  --pico-card-background-color: #ffffff;
+  --pico-card-border-color: #e0e7e3;
+  --pico-card-sectioning-background-color: #f4f8f5;
+  --pico-form-element-background-color: #ffffff;
+  --pico-form-element-border-color: #829895;
+  --pico-form-element-color: #20343b;
+  --pico-form-element-placeholder-color: #617478;
+  --pico-form-element-active-background-color: #ffffff;
+  --pico-form-element-active-border-color: #007f83;
+  --pico-form-element-focus-color: rgba(0, 127, 131, 0.25);
+  --pico-table-border-color: #dce5e1;
+  --pico-table-row-stripped-background-color: #f4f8f5;
+  --pico-mark-background-color: #d7f0eb;
+  --pico-mark-color: #173c3d;
+}
+
+body {
+  background-color: var(--pico-background-color);
+  color: var(--pico-color);
+}
+
+header nav strong {
+  color: var(--pico-color);
+}
+
+table {
+  background-color: #ffffff;
+}
+
+thead {
+  background-color: #edf5f2;
+  color: #20343b;
+}
+
+tbody tr:hover {
+  background-color: #f0f8f5;
+}
+
+[role="alert"] {
+  background-color: #fff0ec;
+  border: 1px solid #b84a36;
+  color: #76281d;
+}
+
+article[role="status"].success {
+  background-color: #e6f5eb;
+  border-color: #5b9871;
+  color: #194f31;
+}
+
+article[role="status"].error {
+  background-color: #fff0ec;
+  border-color: #b84a36;
+  color: #76281d;
+}
