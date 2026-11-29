@@ -172,6 +172,7 @@ def book():
         ORDER BY name
         """
     ).fetchall()
+    available_service_ids = {str(service["id"]) for service in services}
     form_values = {
         "client_name": "",
         "service_id": "",
@@ -181,7 +182,14 @@ def book():
     }
     errors = []
 
-    if request.method == "POST":
+    if request.method == "GET":
+        try:
+            requested_service_id = str(int(request.args.get("service_id", "")))
+        except (TypeError, ValueError):
+            requested_service_id = ""
+        if requested_service_id in available_service_ids:
+            form_values["service_id"] = requested_service_id
+    else:
         form_values = {
             "client_name": request.form.get("client_name", ""),
             "service_id": request.form.get("service_id", ""),
@@ -212,7 +220,6 @@ def book():
             flash("Appointment request submitted successfully.", "success")
             return redirect(url_for("appointments"))
 
-    available_service_ids = {str(service["id"]) for service in services}
     return render_template(
         "book.html",
         services=services,
