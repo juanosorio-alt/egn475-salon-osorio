@@ -49,6 +49,43 @@ def init_db_command():
     click.echo("Initialized the database.")
 
 
+@click.command("create-staff")
+@with_appcontext
+def create_staff_command():
+    while True:
+        username = click.prompt("Staff username").strip()
+        if username:
+            break
+        click.echo("Username cannot be empty.", err=True)
+
+    while True:
+        password = click.prompt(
+            "Staff password",
+            hide_input=True,
+            confirmation_prompt=True,
+        )
+        if len(password) >= 8:
+            break
+        click.echo("Password must be at least 8 characters.", err=True)
+
+    connection = get_db()
+    try:
+        connection.execute(
+            "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
+            (username, generate_password_hash(password, method="scrypt"), "staff"),
+        )
+    except sqlite3.IntegrityError:
+        connection.rollback()
+        click.echo(
+            "That username already exists. No account was changed.",
+            err=True,
+        )
+    else:
+        connection.commit()
+        click.echo(f"Created staff account '{username}'.")
+
+
 def init_app(app):
     app.teardown_appcontext(close_db)
     app.cli.add_command(init_db_command)
+    app.cli.add_command(create_staff_command)
