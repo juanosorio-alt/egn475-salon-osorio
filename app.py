@@ -4,8 +4,18 @@ import os
 import sqlite3
 
 import db
-from flask import Flask, abort, flash, redirect, render_template, request, url_for
-from werkzeug.security import generate_password_hash
+from flask import (
+    Flask,
+    abort,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from werkzeug.security import check_password_hash, generate_password_hash
 # Import Flask so I can create a web application.
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev")
@@ -138,6 +148,56 @@ def home():
 def about():
     return "Bella Vista Salon is a salon in Coral Gables where clients can book services."
     # Return the salon description displayed on the about page.
+
+
+@app.before_request
+def load_logged_in_user():
+    user_id = session.get("user_id")
+    if user_id is None:
+        g.user = None
+        return
+
+    g.user = db.get_db().execute(
+        "SELECT id, username, role FROM users WHERE id = ?",
+        (user_id,),
+    ).fetchone()
+    if g.user is None:
+        session.clear()
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    form_values = {"username": ""}
+    errors = []
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        form_values["username"] = request.form.get("username", "")
+        user = db.get_db().execute(
+            """
+            SELECT id, username, password_hash, role
+            FROM users
+            WHERE username = ?
+            """,
+            (username,),
+        ).fetchone()
+
+        if user is None or not check_password_hash(user["password_hash"], password):
+            errors.append("Invalid username or password")
+        else:
+            session.clear()
+            session["user_id"] = user["id"]
+            flash("You are now signed in.", "success")
+            return redirect(url_for("home"))
+
+    return render_template("login.html", form_values=form_values, errors=errors)
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect(url_for("home"))
 
 
 @app.route("/register", methods=["GET", "POST"])
