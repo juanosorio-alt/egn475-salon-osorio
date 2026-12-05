@@ -52,6 +52,30 @@ header nav strong {
   color: var(--pico-color);
 }
 
+.site-navigation > ul {
+  flex-wrap: wrap;
+}
+
+.site-navigation > ul:last-child {
+  gap: 0.25rem 0.75rem;
+}
+
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: var(--pico-spacing);
+}
+
+.table-scroll table {
+  min-width: 40rem;
+  margin-bottom: 0;
+}
+
+.table-scroll--wide table {
+  min-width: 52rem;
+}
+
 .service-card-links {
   display: flex;
   flex-wrap: wrap;
@@ -88,4 +112,15 @@ article[role="status"].error {
   background-color: #fff0ec;
   border-color: #b84a36;
   color: #76281d;
+}
+
+@media (max-width: 40rem) {
+  header.container nav.site-navigation {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .site-navigation > ul:last-child {
+    margin-inline-start: 0;
+  }
 }

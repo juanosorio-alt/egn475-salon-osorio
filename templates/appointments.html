@@ -4,34 +4,36 @@
 
 {% block content %}
   <h1>My Appointments</h1>
-  <p>Showing all prototype appointments; appointments are not filtered by client until login is implemented.</p>
+  <p>Appointments associated with your account are shown here.</p>
 
-  <table>
-    <thead>
-      <tr>
-        <th scope="col">Service</th>
-        <th scope="col">Date</th>
-        <th scope="col">Time</th>
-        <th scope="col">Client</th>
-        <th scope="col">Status</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for appointment in appointments %}
+  <div class="table-scroll" role="region" aria-label="My appointments" tabindex="0">
+    <table>
+      <thead>
         <tr>
-          <th scope="row">{{ appointment.service_name }}</th>
-          <td>{{ appointment.date }}</td>
-          <td>{{ appointment.time }}</td>
-          <td>{{ appointment.client_name }}</td>
-          <td>{{ appointment.status|capitalize }}</td>
+          <th scope="col">Service</th>
+          <th scope="col">Date</th>
+          <th scope="col">Time</th>
+          <th scope="col">Client</th>
+          <th scope="col">Status</th>
         </tr>
-      {% else %}
-        <tr>
-          <td colspan="5">You have no appointments.</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {% for appointment in appointments %}
+          <tr>
+            <th scope="row">{{ appointment.service_name }}</th>
+            <td>{{ appointment.date }}</td>
+            <td>{{ appointment.time }}</td>
+            <td>{{ appointment.client_name }}</td>
+            <td>{{ appointment.status|capitalize }}</td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="5">You have no appointments.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
   <a href="{{ url_for('services') }}" role="button">Book Another Service</a>
 {% endblock %}

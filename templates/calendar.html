@@ -5,53 +5,56 @@
 {% block content %}
   <h1>Staff Calendar</h1>
 
-  <table>
-    <thead>
-      <tr>
-        <th scope="col">Date</th>
-        <th scope="col">Time</th>
-        <th scope="col">Client</th>
-        <th scope="col">Service</th>
-        <th scope="col">Status</th>
-        <th scope="col">Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for appointment in appointments %}
+  <div class="table-scroll table-scroll--wide" role="region"
+       aria-label="Staff appointment calendar" tabindex="0">
+    <table>
+      <thead>
         <tr>
-          <th scope="row">{{ appointment.date }}</th>
-          <td>{{ appointment.time }}</td>
-          <td>{{ appointment.client_name }}</td>
-          <td>{{ appointment.service_name }}</td>
-          <td><small><mark>{{ appointment.status|capitalize }}</mark></small></td>
-          <td>
-            {% set transitions = allowed_transitions.get(appointment.status, ()) %}
-            {% if transitions %}
-              {% for next_status in transitions %}
-                <form method="post"
-                      action="{{ url_for('appointment_status', appointment_id=appointment.id) }}"
-                      style="display: inline; margin: 0">
-                  <input type="hidden" name="current_status" value="{{ appointment.status }}">
-                  <button type="submit" name="status" value="{{ next_status }}"
-                          class="{% if next_status == 'canceled' %}secondary {% endif %}outline"
-                          style="width: auto; margin: 0; padding: 0.25rem 0.5rem">
-                    {% if next_status == "confirmed" %}Confirm
-                    {% elif next_status == "completed" %}Mark Completed
-                    {% elif next_status == "canceled" %}Cancel
-                    {% endif %}
-                  </button>
-                </form>
-              {% endfor %}
-            {% else %}
-              No actions.
-            {% endif %}
-          </td>
+          <th scope="col">Date</th>
+          <th scope="col">Time</th>
+          <th scope="col">Client</th>
+          <th scope="col">Service</th>
+          <th scope="col">Status</th>
+          <th scope="col">Actions</th>
         </tr>
-      {% else %}
-        <tr>
-          <td colspan="6">No appointments for this date.</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {% for appointment in appointments %}
+          <tr>
+            <th scope="row">{{ appointment.date }}</th>
+            <td>{{ appointment.time }}</td>
+            <td>{{ appointment.client_name }}</td>
+            <td>{{ appointment.service_name }}</td>
+            <td><small><mark>{{ appointment.status|capitalize }}</mark></small></td>
+            <td>
+              {% set transitions = allowed_transitions.get(appointment.status, ()) %}
+              {% if transitions %}
+                {% for next_status in transitions %}
+                  <form method="post"
+                        action="{{ url_for('appointment_status', appointment_id=appointment.id) }}"
+                        style="display: inline; margin: 0">
+                    <input type="hidden" name="current_status" value="{{ appointment.status }}">
+                    <button type="submit" name="status" value="{{ next_status }}"
+                            class="{% if next_status == 'canceled' %}secondary {% endif %}outline"
+                            style="width: auto; margin: 0; padding: 0.5rem 0.75rem">
+                      {% if next_status == "confirmed" %}Confirm
+                      {% elif next_status == "completed" %}Mark Completed
+                      {% elif next_status == "canceled" %}Cancel
+                      {% endif %}
+                    </button>
+                  </form>
+                {% endfor %}
+              {% else %}
+                No actions.
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="6">No appointments for this date.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 {% endblock %}
