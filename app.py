@@ -1,9 +1,11 @@
 from datetime import date, datetime, time as datetime_time
 from decimal import Decimal, DecimalException
 import os
+import sqlite3
 
 import db
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
+from werkzeug.security import generate_password_hash
 # Import Flask so I can create a web application.
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev")
@@ -136,6 +138,45 @@ def home():
 def about():
     return "Bella Vista Salon is a salon in Coral Gables where clients can book services."
     # Return the salon description displayed on the about page.
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    form_values = {"username": ""}
+    errors = []
+
+    if request.method == "POST":
+        entered_username = request.form.get("username", "")
+        username = entered_username.strip()
+        password = request.form.get("password", "")
+        form_values["username"] = entered_username
+
+        if not username:
+            errors.append("Username is required.")
+        if len(password) < 8:
+            errors.append("Password must be at least 8 characters.")
+
+        if not errors:
+            connection = db.get_db()
+            try:
+                connection.execute(
+                    """
+                    INSERT INTO users (username, password_hash, role)
+                    VALUES (?, ?, ?)
+                    """,
+                    (username, generate_password_hash(password, method="scrypt"), "client"),
+                )
+            except sqlite3.IntegrityError:
+                connection.rollback()
+                errors.append("That username is taken")
+            else:
+                connection.commit()
+                flash("Registration successful. You can now browse our services.", "success")
+                return redirect(url_for("services"))
+
+    return render_template("register.html", form_values=form_values, errors=errors)
+
+
 @app.route("/services")
 def services():
     services = db.get_db().execute(
