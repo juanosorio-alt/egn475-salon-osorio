@@ -3,6 +3,7 @@ import sqlite3
 import click
 from flask import current_app, g
 from flask.cli import with_appcontext
+from werkzeug.security import generate_password_hash
 
 
 def get_db():
@@ -29,7 +30,22 @@ def init_db():
 @click.command("init-db")
 @with_appcontext
 def init_db_command():
+    while True:
+        password = click.prompt(
+            "Initial staff password",
+            hide_input=True,
+            confirmation_prompt=True,
+        )
+        if len(password) >= 8:
+            break
+        click.echo("Password must be at least 8 characters.", err=True)
+
     init_db()
+    get_db().execute(
+        "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
+        ("staff", generate_password_hash(password, method="scrypt"), "staff"),
+    )
+    get_db().commit()
     click.echo("Initialized the database.")
 
 

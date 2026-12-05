@@ -6,7 +6,7 @@ CREATE TABLE users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'client'
+    role TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('client', 'staff'))
 );
 
 CREATE TABLE services (
