@@ -1,5 +1,6 @@
 from datetime import date, datetime, time as datetime_time
 from decimal import Decimal, DecimalException
+from functools import wraps
 import os
 import sqlite3
 
@@ -29,6 +30,26 @@ ALLOWED_STATUS_TRANSITIONS = {
     "completed": (),
     "canceled": (),
 }
+
+
+def login_required(view):
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        if g.user is None:
+            return redirect(url_for("login"))
+        return view(*args, **kwargs)
+
+    return wrapped_view
+
+
+def staff_required(view):
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        if g.user is None or g.user["role"] != "staff":
+            abort(403)
+        return view(*args, **kwargs)
+
+    return wrapped_view
 
 
 def validate_service(form):
@@ -126,16 +147,19 @@ def validate_appointment(form):
     return errors
 
 
-def _get_appointments():
-    return db.get_db().execute(
-        """
+def _get_appointments(user_id=None):
+    query = """
         SELECT a.id, a.client_name, a.service_id, s.name AS service_name,
                a.date, a.time, a.notes, a.status
         FROM appointments AS a
         JOIN services AS s ON s.id = a.service_id
-        ORDER BY a.date, a.time, a.id
-        """
-    ).fetchall()
+    """
+    parameters = ()
+    if user_id is not None:
+        query += " WHERE a.user_id = ?"
+        parameters = (user_id,)
+    query += " ORDER BY a.date, a.time, a.id"
+    return db.get_db().execute(query, parameters).fetchall()
 
 
 @app.route("/")
@@ -263,6 +287,7 @@ def service_detail(service_id):
 
 
 @app.route("/book", methods=["GET", "POST"])
+@login_required
 def book():
     connection = db.get_db()
     services = connection.execute(
@@ -314,7 +339,7 @@ def book():
                     form_values["time"],
                     form_values["notes"],
                     "requested",
-                    None,
+                    g.user["id"],
                 ),
             )
             connection.commit()
@@ -331,6 +356,8 @@ def book():
 
 
 @app.route("/calendar")
+@login_required
+@staff_required
 def calendar():
     return render_template(
         "calendar.html",
@@ -340,11 +367,17 @@ def calendar():
 
 
 @app.route("/appointments")
+@login_required
 def appointments():
-    return render_template("appointments.html", appointments=_get_appointments())
+    return render_template(
+        "appointments.html",
+        appointments=_get_appointments(g.user["id"]),
+    )
 
 
 @app.route("/appointments/<int:appointment_id>/status", methods=["POST"])
+@login_required
+@staff_required
 def appointment_status(appointment_id):
     connection = db.get_db()
     appointment = connection.execute(
@@ -392,6 +425,8 @@ def appointment_status(appointment_id):
 
 
 @app.route("/services/admin")
+@login_required
+@staff_required
 def services_admin():
     services = db.get_db().execute(
         """
@@ -404,6 +439,8 @@ def services_admin():
 
 
 @app.route("/admin/services/new", methods=["GET", "POST"])
+@login_required
+@staff_required
 def service_new():
     form_values = {
         "name": "",
@@ -448,6 +485,8 @@ def service_new():
 
 
 @app.route("/services/<int:service_id>/edit", methods=["GET", "POST"])
+@login_required
+@staff_required
 def service_edit(service_id):
     connection = db.get_db()
     service = connection.execute(
@@ -510,6 +549,8 @@ def service_edit(service_id):
 
 
 @app.route("/services/<int:service_id>/delete", methods=["POST"])
+@login_required
+@staff_required
 def service_delete(service_id):
     connection = db.get_db()
     service = connection.execute(
