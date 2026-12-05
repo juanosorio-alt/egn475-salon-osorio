@@ -24,6 +24,17 @@ app.config["DATABASE"] = os.path.join(app.instance_path, "salon.sqlite")
 os.makedirs(app.instance_path, exist_ok=True)
 db.init_app(app)
 
+
+@app.errorhandler(403)
+def forbidden(error):
+    return render_template("403.html"), 403
+
+
+@app.errorhandler(404)
+def not_found(error):
+    return render_template("404.html"), 404
+
+
 ALLOWED_STATUS_TRANSITIONS = {
     "requested": ("confirmed", "canceled"),
     "confirmed": ("completed", "canceled"),
