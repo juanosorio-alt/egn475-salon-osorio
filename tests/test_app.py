@@ -78,3 +78,107 @@ def test_staff_calendar_shows_heading(client, login):
 
     assert response.status_code == 200
     assert b"<h1>Staff Calendar</h1>" in response.data
+
+# EDGE CASE (mine): a client must not access the staff calendar.
+def test_client_cannot_open_staff_calendar(client, login):
+    login("client_test", "client-test-password")
+    response = client.get("/calendar")
+
+    assert response.status_code == 403
+
+# EDGE CASE (mine): whitespace-only names must not create appointments.
+def test_booking_rejects_whitespace_name(app, client, login):
+    login("client_test", "client-test-password")
+
+    with app.app_context():
+        connection = db.get_db()
+        user_id = connection.execute(
+            "SELECT id FROM users WHERE username = ?",
+            ("client_test",),
+        ).fetchone()["id"]
+        count_before = connection.execute(
+            "SELECT COUNT(*) FROM appointments WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()[0]
+
+    response = client.post(
+        "/book",
+        data={
+            "client_name": "   ",
+            "service_id": "1",
+            "date": (date.today() + timedelta(days=30)).isoformat(),
+            "time": "10:30",
+            "notes": "Whitespace name test",
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"Client name is required." in response.data
+
+    with app.app_context():
+        count_after = db.get_db().execute(
+            "SELECT COUNT(*) FROM appointments WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()[0]
+
+    assert count_after == count_before
+
+# EDGE CASE (mine): past dates must not create appointments.
+def test_booking_rejects_past_date(app, client, login):
+    login("client_test", "client-test-password")
+
+    with app.app_context():
+        count_before = db.get_db().execute(
+            "SELECT COUNT(*) FROM appointments"
+        ).fetchone()[0]
+
+    response = client.post(
+        "/book",
+        data={
+            "client_name": "Past Date Example",
+            "service_id": "1",
+            "date": (date.today() - timedelta(days=1)).isoformat(),
+            "time": "10:30",
+            "notes": "Past date test",
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"Appointment date cannot be in the past." in response.data
+
+    with app.app_context():
+        count_after = db.get_db().execute(
+            "SELECT COUNT(*) FROM appointments"
+        ).fetchone()[0]
+
+    assert count_after == count_before
+
+
+# EDGE CASE (mine): logged-out visitors must not create appointments.
+def test_logged_out_user_cannot_book(app, client):
+    with app.app_context():
+        count_before = db.get_db().execute(
+            "SELECT COUNT(*) FROM appointments"
+        ).fetchone()[0]
+
+    response = client.post(
+        "/book",
+        data={
+            "client_name": "Logged Out Example",
+            "service_id": "1",
+            "date": (date.today() + timedelta(days=30)).isoformat(),
+            "time": "10:30",
+            "notes": "Logged-out booking test",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"].split("?")[0] == "/login"
+
+    with app.app_context():
+        count_after = db.get_db().execute(
+            "SELECT COUNT(*) FROM appointments"
+        ).fetchone()[0]
+
+    assert count_after == count_before
