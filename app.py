@@ -337,25 +337,43 @@ def book():
         errors = validate_appointment(request.form)
 
         if not errors:
-            connection.execute(
+            connection.execute("BEGIN IMMEDIATE")
+            occupied_slot = connection.execute(
                 """
-                INSERT INTO appointments
-                    (client_name, service_id, date, time, notes, status, user_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                SELECT 1
+                FROM appointments
+                WHERE date = ? AND time = ?
+                  AND status IN ('requested', 'confirmed')
+                LIMIT 1
                 """,
-                (
-                    form_values["client_name"].strip(),
-                    int(form_values["service_id"]),
-                    form_values["date"],
-                    form_values["time"],
-                    form_values["notes"],
-                    "requested",
-                    g.user["id"],
-                ),
-            )
-            connection.commit()
-            flash("Appointment request submitted successfully.", "success")
-            return redirect(url_for("appointments"))
+                (form_values["date"], form_values["time"]),
+            ).fetchone()
+
+            if occupied_slot is not None:
+                connection.rollback()
+                errors.append(
+                    "This date and time is already booked. Please choose another time."
+                )
+            else:
+                connection.execute(
+                    """
+                    INSERT INTO appointments
+                        (client_name, service_id, date, time, notes, status, user_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        form_values["client_name"].strip(),
+                        int(form_values["service_id"]),
+                        form_values["date"],
+                        form_values["time"],
+                        form_values["notes"],
+                        "requested",
+                        g.user["id"],
+                    ),
+                )
+                connection.commit()
+                flash("Appointment request submitted successfully.", "success")
+                return redirect(url_for("appointments"))
 
     return render_template(
         "book.html",

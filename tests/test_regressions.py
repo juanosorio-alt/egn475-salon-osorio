@@ -1,0 +1,162 @@
+from datetime import date, timedelta
+
+import db
+
+
+def _insert_appointment(app, appointment_date, status):
+    with app.app_context():
+        connection = db.get_db()
+        client_user_id = connection.execute(
+            "SELECT id FROM users WHERE username = ?",
+            ("client_test",),
+        ).fetchone()["id"]
+        connection.execute(
+            """
+            INSERT INTO appointments
+                (client_name, service_id, date, time, notes, status, user_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "Booked Example",
+                1,
+                appointment_date,
+                "10:00",
+                "Existing fictional appointment",
+                status,
+                client_user_id,
+            ),
+        )
+        connection.commit()
+
+
+def test_client_cannot_book_same_date_and_time_twice(app, client, login):
+    login("client_test", "client-test-password")
+    appointment_date = (date.today() + timedelta(days=30)).isoformat()
+    first_booking = {
+        "client_name": "Avery Example",
+        "service_id": "1",
+        "date": appointment_date,
+        "time": "10:00",
+        "notes": "First fictional booking",
+    }
+
+    first_response = client.post("/book", data=first_booking)
+    assert first_response.status_code == 302
+
+    with app.app_context():
+        first_appointment = db.get_db().execute(
+            """
+            SELECT service_id, status
+            FROM appointments
+            WHERE date = ? AND time = ?
+            """,
+            (appointment_date, "10:00"),
+        ).fetchone()
+
+    assert first_appointment is not None
+    assert first_appointment["service_id"] == 1
+    assert first_appointment["status"] == "requested"
+
+    second_response = client.post(
+        "/book",
+        data={
+            "client_name": "Casey Sample",
+            "service_id": "2",
+            "date": appointment_date,
+            "time": "10:00",
+            "notes": "Second fictional booking",
+        },
+        follow_redirects=False,
+    )
+
+    with app.app_context():
+        appointments_at_slot = db.get_db().execute(
+            """
+            SELECT id
+            FROM appointments
+            WHERE date = ? AND time = ?
+            """,
+            (appointment_date, "10:00"),
+        ).fetchall()
+
+    assert len(appointments_at_slot) == 1
+    assert second_response.status_code == 200
+    assert b"already booked" in second_response.data.lower()
+    assert b'value="Casey Sample"' in second_response.data
+    assert b'value="2"' in second_response.data
+    assert f'value="{appointment_date}"'.encode() in second_response.data
+    assert b'value="10:00"' in second_response.data
+    assert b">Second fictional booking</textarea>" in second_response.data
+
+
+def test_confirmed_appointment_blocks_slot(app, client, login):
+    login("client_test", "client-test-password")
+    appointment_date = (date.today() + timedelta(days=30)).isoformat()
+    _insert_appointment(app, appointment_date, "confirmed")
+
+    response = client.post(
+        "/book",
+        data={
+            "client_name": "Second Client",
+            "service_id": "2",
+            "date": appointment_date,
+            "time": "10:00",
+            "notes": "Attempted booking",
+        },
+    )
+
+    with app.app_context():
+        appointments_at_slot = db.get_db().execute(
+            """
+            SELECT status
+            FROM appointments
+            WHERE date = ? AND time = ?
+            """,
+            (appointment_date, "10:00"),
+        ).fetchall()
+
+    assert response.status_code == 200
+    assert b"already booked" in response.data.lower()
+    assert [appointment["status"] for appointment in appointments_at_slot] == [
+        "confirmed"
+    ]
+
+
+def test_canceled_appointment_does_not_block_slot(app, client, login):
+    login("client_test", "client-test-password")
+    appointment_date = (date.today() + timedelta(days=30)).isoformat()
+    _insert_appointment(app, appointment_date, "canceled")
+
+    response = client.post(
+        "/book",
+        data={
+            "client_name": "New Client",
+            "service_id": "2",
+            "date": appointment_date,
+            "time": "10:00",
+            "notes": "Replacement fictional booking",
+        },
+        follow_redirects=False,
+    )
+
+    with app.app_context():
+        appointments_at_slot = db.get_db().execute(
+            """
+            SELECT status, service_id
+            FROM appointments
+            WHERE date = ? AND time = ?
+            ORDER BY id
+            """,
+            (appointment_date, "10:00"),
+        ).fetchall()
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/appointments"
+    assert [appointment["status"] for appointment in appointments_at_slot] == [
+        "canceled",
+        "requested",
+    ]
+    assert [appointment["service_id"] for appointment in appointments_at_slot] == [
+        1,
+        2,
+    ]
