@@ -24,7 +24,19 @@
             <td>{{ appointment.date }}</td>
             <td>{{ appointment.time }}</td>
             <td>{{ appointment.client_name }}</td>
-            <td>{{ appointment.status|capitalize }}</td>
+            <td>
+              {{ appointment.status|capitalize }}
+              {% if appointment.status in ("requested", "confirmed") %}
+                <form method="post"
+                      action="{{ url_for('appointment_cancel', appointment_id=appointment.id) }}"
+                      style="display: inline; margin: 0">
+                  <button type="submit" class="secondary outline"
+                          style="width: auto; margin: 0; padding: 0.25rem 0.5rem">
+                    Cancel
+                  </button>
+                </form>
+              {% endif %}
+            </td>
           </tr>
         {% else %}
           <tr>

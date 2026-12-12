@@ -404,6 +404,44 @@ def appointments():
     )
 
 
+@app.route("/appointments/<int:appointment_id>/cancel", methods=["POST"])
+@login_required
+def appointment_cancel(appointment_id):
+    connection = db.get_db()
+    appointment = connection.execute(
+        "SELECT id, status FROM appointments WHERE id = ? AND user_id = ?",
+        (appointment_id, g.user["id"]),
+    ).fetchone()
+    if appointment is None:
+        abort(404)
+
+    current_status = appointment["status"]
+    if current_status not in {"requested", "confirmed"}:
+        flash("This appointment can no longer be canceled.", "error")
+        return redirect(url_for("appointments"))
+
+    result = connection.execute(
+        """
+        UPDATE appointments
+        SET status = 'canceled'
+        WHERE id = ? AND user_id = ? AND status = ?
+        """,
+        (appointment_id, g.user["id"], current_status),
+    )
+    if result.rowcount != 1:
+        connection.rollback()
+        flash(
+            "This appointment's status changed before it could be canceled. "
+            "Refresh your appointments and try again.",
+            "error",
+        )
+        return redirect(url_for("appointments"))
+
+    connection.commit()
+    flash("Appointment canceled successfully.", "success")
+    return redirect(url_for("appointments"))
+
+
 @app.route("/appointments/<int:appointment_id>/status", methods=["POST"])
 @login_required
 @staff_required

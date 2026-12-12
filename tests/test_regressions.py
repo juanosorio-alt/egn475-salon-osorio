@@ -3,12 +3,12 @@ from datetime import date, timedelta
 import db
 
 
-def _insert_appointment(app, appointment_date, status):
+def _insert_appointment(app, appointment_date, status, username="client_test"):
     with app.app_context():
         connection = db.get_db()
         client_user_id = connection.execute(
             "SELECT id FROM users WHERE username = ?",
-            ("client_test",),
+            (username,),
         ).fetchone()["id"]
         connection.execute(
             """
@@ -160,3 +160,168 @@ def test_canceled_appointment_does_not_block_slot(app, client, login):
         1,
         2,
     ]
+
+
+def test_client_can_cancel_own_appointment(app, client, login):
+    login("client_test", "client-test-password")
+    appointment_date = (date.today() + timedelta(days=45)).isoformat()
+
+    booking_response = client.post(
+        "/book",
+        data={
+            "client_name": "Morgan Fiction",
+            "service_id": "3",
+            "date": appointment_date,
+            "time": "11:15",
+            "notes": "Cancellation regression appointment",
+        },
+        follow_redirects=False,
+    )
+    assert booking_response.status_code == 302
+    assert booking_response.headers["Location"] == "/appointments"
+
+    with app.app_context():
+        connection = db.get_db()
+        appointment = connection.execute(
+            """
+            SELECT id, user_id, status
+            FROM appointments
+            WHERE client_name = ? AND date = ? AND time = ?
+            """,
+            ("Morgan Fiction", appointment_date, "11:15"),
+        ).fetchone()
+        client_user = connection.execute(
+            "SELECT id FROM users WHERE username = ?",
+            ("client_test",),
+        ).fetchone()
+
+    assert appointment is not None
+    assert appointment["user_id"] == client_user["id"]
+    assert appointment["status"] == "requested"
+
+    appointments_response = client.get("/appointments")
+    assert appointments_response.status_code == 200
+    assert b"Morgan Fiction" in appointments_response.data
+    assert (
+        f'action="/appointments/{appointment["id"]}/cancel"'.encode()
+        in appointments_response.data
+    )
+    assert b"Cancel" in appointments_response.data
+
+    cancellation_response = client.post(
+        f"/appointments/{appointment['id']}/cancel",
+        follow_redirects=False,
+    )
+    assert cancellation_response.status_code == 302
+    assert cancellation_response.headers["Location"] == "/appointments"
+
+    with app.app_context():
+        canceled_appointment = db.get_db().execute(
+            "SELECT status FROM appointments WHERE id = ?",
+            (appointment["id"],),
+        ).fetchone()
+
+    assert canceled_appointment["status"] == "canceled"
+
+
+def test_client_cannot_cancel_another_clients_appointment(app, client, login):
+    appointment_date = (date.today() + timedelta(days=45)).isoformat()
+    _insert_appointment(
+        app,
+        appointment_date,
+        "requested",
+        username="staff_test",
+    )
+    login("client_test", "client-test-password")
+
+    with app.app_context():
+        appointment = db.get_db().execute(
+            """
+            SELECT id, status
+            FROM appointments
+            WHERE client_name = ? AND date = ? AND time = ?
+            """,
+            ("Booked Example", appointment_date, "10:00"),
+        ).fetchone()
+
+    response = client.post(
+        f"/appointments/{appointment['id']}/cancel",
+        follow_redirects=False,
+    )
+
+    with app.app_context():
+        unchanged_appointment = db.get_db().execute(
+            "SELECT status FROM appointments WHERE id = ?",
+            (appointment["id"],),
+        ).fetchone()
+
+    assert response.status_code == 404
+    assert unchanged_appointment["status"] == "requested"
+
+
+def test_completed_appointment_cannot_be_canceled(app, client, login):
+    login("client_test", "client-test-password")
+    appointment_date = (date.today() + timedelta(days=45)).isoformat()
+    _insert_appointment(app, appointment_date, "completed")
+
+    with app.app_context():
+        appointment = db.get_db().execute(
+            """
+            SELECT id, status
+            FROM appointments
+            WHERE client_name = ? AND date = ? AND time = ?
+            """,
+            ("Booked Example", appointment_date, "10:00"),
+        ).fetchone()
+
+    appointments_response = client.get("/appointments")
+    assert appointments_response.status_code == 200
+    assert (
+        f'action="/appointments/{appointment["id"]}/cancel"'.encode()
+        not in appointments_response.data
+    )
+
+    response = client.post(
+        f"/appointments/{appointment['id']}/cancel",
+        follow_redirects=True,
+    )
+
+    with app.app_context():
+        unchanged_appointment = db.get_db().execute(
+            "SELECT status FROM appointments WHERE id = ?",
+            (appointment["id"],),
+        ).fetchone()
+
+    assert response.status_code == 200
+    assert b"can no longer be canceled" in response.data
+    assert unchanged_appointment["status"] == "completed"
+
+
+def test_logged_out_user_cannot_cancel_appointment(app, client):
+    appointment_date = (date.today() + timedelta(days=45)).isoformat()
+    _insert_appointment(app, appointment_date, "requested")
+
+    with app.app_context():
+        appointment = db.get_db().execute(
+            """
+            SELECT id, status
+            FROM appointments
+            WHERE client_name = ? AND date = ? AND time = ?
+            """,
+            ("Booked Example", appointment_date, "10:00"),
+        ).fetchone()
+
+    response = client.post(
+        f"/appointments/{appointment['id']}/cancel",
+        follow_redirects=False,
+    )
+
+    with app.app_context():
+        unchanged_appointment = db.get_db().execute(
+            "SELECT status FROM appointments WHERE id = ?",
+            (appointment["id"],),
+        ).fetchone()
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/login"
+    assert unchanged_appointment["status"] == "requested"
