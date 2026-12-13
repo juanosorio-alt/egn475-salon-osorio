@@ -76,6 +76,14 @@ header nav strong {
   min-width: 52rem;
 }
 
+.appointment-notes {
+  min-width: 15rem;
+  max-width: 24rem;
+  overflow-wrap: break-word;
+  word-break: normal;
+  white-space: pre-wrap;
+}
+
 .service-card-links {
   display: flex;
   flex-wrap: wrap;

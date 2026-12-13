@@ -471,3 +471,70 @@ def test_booking_at_1730_on_future_date_is_valid(app, client, login, monkeypatch
     assert response.status_code == 302
     assert response.headers["Location"] == "/appointments"
     assert appointment is not None
+
+
+def test_booking_notes_are_visible_to_staff(app, client, login):
+    login("client_test", "client-test-password")
+    appointment_date = (date.today() + timedelta(days=30)).isoformat()
+    note = "Unique fictional note for staff calendar regression"
+
+    booking_response = client.post(
+        "/book",
+        data={
+            "client_name": "Note Visibility Example",
+            "service_id": "1",
+            "date": appointment_date,
+            "time": "10:45",
+            "notes": note,
+        },
+        follow_redirects=False,
+    )
+    assert booking_response.status_code == 302
+
+    with app.app_context():
+        appointment = db.get_db().execute(
+            """
+            SELECT notes
+            FROM appointments
+            WHERE client_name = ? AND date = ? AND time = ?
+            """,
+            ("Note Visibility Example", appointment_date, "10:45"),
+        ).fetchone()
+
+    assert appointment is not None
+    assert appointment["notes"] == note
+
+    client.post("/logout", follow_redirects=False)
+    login("staff_test", "staff-test-password")
+    calendar_response = client.get("/calendar")
+
+    assert calendar_response.status_code == 200
+    assert note.encode() in calendar_response.data
+    assert b"No notes provided." in calendar_response.data
+
+
+def test_staff_calendar_escapes_html_in_appointment_notes(app, client, login):
+    login("client_test", "client-test-password")
+    appointment_date = (date.today() + timedelta(days=31)).isoformat()
+    note = "<b>hello</b>"
+
+    booking_response = client.post(
+        "/book",
+        data={
+            "client_name": "Escaped Note Example",
+            "service_id": "1",
+            "date": appointment_date,
+            "time": "12:45",
+            "notes": note,
+        },
+        follow_redirects=False,
+    )
+    assert booking_response.status_code == 302
+
+    client.post("/logout", follow_redirects=False)
+    login("staff_test", "staff-test-password")
+    calendar_response = client.get("/calendar")
+
+    assert calendar_response.status_code == 200
+    assert b"&lt;b&gt;hello&lt;/b&gt;" in calendar_response.data
+    assert b"<b>hello</b>" not in calendar_response.data

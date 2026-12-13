@@ -14,6 +14,7 @@
           <th scope="col">Time</th>
           <th scope="col">Client</th>
           <th scope="col">Service</th>
+          <th scope="col">Notes</th>
           <th scope="col">Status</th>
           <th scope="col">Actions</th>
         </tr>
@@ -25,6 +26,9 @@
             <td>{{ appointment.time }}</td>
             <td>{{ appointment.client_name }}</td>
             <td>{{ appointment.service_name }}</td>
+            <td class="appointment-notes">
+              {{ appointment.notes or "No notes provided." }}
+            </td>
             <td><small><mark>{{ appointment.status|capitalize }}</mark></small></td>
             <td>
               {% set transitions = allowed_transitions.get(appointment.status, ()) %}
@@ -51,7 +55,7 @@
           </tr>
         {% else %}
           <tr>
-            <td colspan="6">No appointments for this date.</td>
+            <td colspan="7">No appointments for this date.</td>
           </tr>
         {% endfor %}
       </tbody>
