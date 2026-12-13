@@ -115,6 +115,7 @@ def _price_to_cents(value):
 
 def validate_appointment(form):
     errors = []
+    now = datetime.now()
 
     client_name = form.get("client_name", "")
     if not isinstance(client_name, str) or not client_name.strip():
@@ -134,6 +135,7 @@ def validate_appointment(form):
             errors.append("Choose an available service.")
 
     date_value = form.get("date", "")
+    appointment_date = None
     try:
         appointment_date = date.fromisoformat(date_value)
         if appointment_date.isoformat() != date_value:
@@ -141,7 +143,7 @@ def validate_appointment(form):
     except (TypeError, ValueError):
         errors.append("Enter a valid date in YYYY-MM-DD format.")
     else:
-        if appointment_date < date.today():
+        if appointment_date < now.date():
             errors.append("Appointment date cannot be in the past.")
 
     time_value = form.get("time", "")
@@ -154,6 +156,12 @@ def validate_appointment(form):
     else:
         if not datetime_time(9, 0) <= appointment_time <= datetime_time(17, 30):
             errors.append("Appointment time must be between 09:00 and 17:30.")
+        if (
+            appointment_date is not None
+            and appointment_date >= now.date()
+            and datetime.combine(appointment_date, appointment_time) <= now
+        ):
+            errors.append("Appointment time must be in the future.")
 
     return errors
 

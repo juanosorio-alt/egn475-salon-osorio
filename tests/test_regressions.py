@@ -1,6 +1,24 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
+import app as app_module
 import db
+
+
+class FrozenDate(date):
+    @classmethod
+    def today(cls):
+        return cls(2026, 12, 12)
+
+
+class FrozenDateTime(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 12, 12, 14, 0, tzinfo=tz)
+
+
+def _freeze_app_clock(monkeypatch):
+    monkeypatch.setattr(app_module, "date", FrozenDate)
+    monkeypatch.setattr(app_module, "datetime", FrozenDateTime)
 
 
 def _insert_appointment(app, appointment_date, status, username="client_test"):
@@ -360,3 +378,96 @@ def test_registration_preserves_spaces_in_nonblank_password(app, client, login):
 
     assert login_response.status_code == 302
     assert login_response.headers["Location"] == "/"
+
+
+def test_booking_rejects_time_earlier_today(app, client, login, monkeypatch):
+    _freeze_app_clock(monkeypatch)
+    login("client_test", "client-test-password")
+    response = client.post(
+        "/book",
+        data={
+            "client_name": "Earlier Today Example",
+            "service_id": "1",
+            "date": "2026-12-12",
+            "time": "13:00",
+            "notes": "Earlier today booking regression",
+        },
+        follow_redirects=False,
+    )
+
+    with app.app_context():
+        appointment_count = db.get_db().execute(
+            """
+            SELECT COUNT(*)
+            FROM appointments
+            WHERE client_name = ? AND date = ? AND time = ?
+            """,
+            ("Earlier Today Example", "2026-12-12", "13:00"),
+        ).fetchone()[0]
+
+    assert response.status_code == 200
+    assert b"Appointment time must be in the future." in response.data
+    assert appointment_count == 0
+    assert b'value="Earlier Today Example"' in response.data
+    assert b'value="1"' in response.data
+    assert b'value="2026-12-12"' in response.data
+    assert b'value="13:00"' in response.data
+    assert b">Earlier today booking regression</textarea>" in response.data
+
+
+def test_booking_later_today_is_valid(app, client, login, monkeypatch):
+    _freeze_app_clock(monkeypatch)
+    login("client_test", "client-test-password")
+    response = client.post(
+        "/book",
+        data={
+            "client_name": "Later Today Example",
+            "service_id": "1",
+            "date": "2026-12-12",
+            "time": "14:30",
+            "notes": "Later today booking",
+        },
+        follow_redirects=False,
+    )
+
+    with app.app_context():
+        appointment = db.get_db().execute(
+            """
+            SELECT id FROM appointments
+            WHERE client_name = ? AND date = ? AND time = ?
+            """,
+            ("Later Today Example", "2026-12-12", "14:30"),
+        ).fetchone()
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/appointments"
+    assert appointment is not None
+
+
+def test_booking_at_1730_on_future_date_is_valid(app, client, login, monkeypatch):
+    _freeze_app_clock(monkeypatch)
+    login("client_test", "client-test-password")
+    response = client.post(
+        "/book",
+        data={
+            "client_name": "Half Past Five Example",
+            "service_id": "3",
+            "date": "2026-12-13",
+            "time": "17:30",
+            "notes": "Future closing-time start",
+        },
+        follow_redirects=False,
+    )
+
+    with app.app_context():
+        appointment = db.get_db().execute(
+            """
+            SELECT id FROM appointments
+            WHERE client_name = ? AND date = ? AND time = ?
+            """,
+            ("Half Past Five Example", "2026-12-13", "17:30"),
+        ).fetchone()
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/appointments"
+    assert appointment is not None
