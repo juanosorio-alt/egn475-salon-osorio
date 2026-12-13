@@ -250,6 +250,8 @@ def register():
             errors.append("Username is required.")
         if len(password) < 8:
             errors.append("Password must be at least 8 characters.")
+        if password and not password.strip():
+            errors.append("Password cannot consist only of whitespace.")
 
         if not errors:
             connection = db.get_db()

@@ -325,3 +325,38 @@ def test_logged_out_user_cannot_cancel_appointment(app, client):
     assert response.status_code == 302
     assert response.headers["Location"] == "/login"
     assert unchanged_appointment["status"] == "requested"
+
+
+def test_registration_rejects_whitespace_only_password(app, client):
+    response = client.post(
+        "/register",
+        data={"username": "spaces_only_test", "password": "        "},
+        follow_redirects=False,
+    )
+
+    with app.app_context():
+        registered_user = db.get_db().execute(
+            "SELECT id FROM users WHERE username = ?",
+            ("spaces_only_test",),
+        ).fetchone()
+
+    assert response.status_code == 200
+    assert b"Password cannot consist only of whitespace." in response.data
+    assert registered_user is None
+
+
+def test_registration_preserves_spaces_in_nonblank_password(app, client, login):
+    password = "  valid-password  "
+    response = client.post(
+        "/register",
+        data={"username": "spaced_password_test", "password": password},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/services"
+
+    login_response = login("spaced_password_test", password)
+
+    assert login_response.status_code == 302
+    assert login_response.headers["Location"] == "/"
