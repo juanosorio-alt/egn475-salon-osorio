@@ -20,8 +20,10 @@ from werkzeug.security import check_password_hash, generate_password_hash
 # Import Flask so I can create a web application.
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev")
-app.config["DATABASE"] = os.path.join(app.instance_path, "salon.sqlite")
 os.makedirs(app.instance_path, exist_ok=True)
+app.config["DATABASE"] = os.path.abspath(
+    os.path.join(app.instance_path, "salon.sqlite")
+)
 db.init_app(app)
 
 
