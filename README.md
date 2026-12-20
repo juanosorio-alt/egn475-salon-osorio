@@ -1,93 +1,131 @@
-# Bella Vista Salon Booking Prototype
+# Bella Vista Salon — EGN475 Assignment 8.1
 
-## Project Choice
+Bella Vista Salon is a Coral Gables salon appointment booker where clients can
+browse services and request appointments while staff manage appointment
+statuses.
 
-Option B: Bella Vista Salon in Coral Gables.
+- **Project option:** Option B — Appointment booker
+- **Target users:** Salon clients and salon staff
+- **Live application:** <https://juanosorio.pythonanywhere.com>
 
-I chose this project because I am more interested in organizing appointments
-and improving customer service through clearly scheduled time slots than in
-managing food orders. This project will let me focus on helping clients book
-services and helping staff keep an organized appointment calendar.
+## Implemented features
 
-## Problem Statement
+- Public service catalog with descriptions, prices, durations, and service
+  detail pages.
+- Client registration, login, and logout.
+- Appointment requests for a selected service, date, and time, with an
+  optional note. The app rejects past dates, times outside 09:00–17:30, and a
+  time slot already occupied by a requested or confirmed appointment.
+- A **My Appointments** page for signed-in clients, including cancellation of
+  requested or confirmed appointments.
+- A staff-only calendar with actions to confirm or cancel a request, and to
+  complete or cancel a confirmed appointment.
+- Staff-only service administration to add, edit, deactivate, or delete
+  services.
+- A responsive layout; appointment tables can be scrolled horizontally on
+  narrow screens.
 
-For this project, we assume that Bella Vista Salon currently manages bookings
-through scattered WhatsApp conversations. This makes it difficult for staff
-to organize the appointment calendar efficiently and for clients to clearly
-check their appointment status. Our prototype will allow clients to request
-appointments by selecting a service, date, and time, while enabling staff to
-confirm, complete, or cancel appointments through a structured interface.
-This will centralize booking management and help reduce confusion caused
-by scattered messages.
+## Screenshots
 
-## Target Users
+### Services
 
-### Sofia Martinez — Client
+![Services](screenshots/services.png)
 
-- Role: Salon client with a busy work schedule.
-- Goals: View services, prices, and durations; request an appointment that
-  fits her schedule; and check her appointment status.
-- Frustrations: Waiting for WhatsApp replies and searching message threads
-  for appointment details.
-- Technology comfort: Comfortable with smartphone apps and simple online forms.
-- Quote: "I want to book an appointment around my work schedule and clearly
-  see when it is confirmed."
+### Booking form — phone screenshot
 
-### Daniel Perez — Receptionist
+![Booking form — phone screenshot](screenshots/booking-form.png)
 
-- Role: Salon receptionist responsible for managing appointments.
-- Goals: Review requests, check stylist availability, organize the calendar,
-  and confirm, complete, or cancel appointments.
-- Frustrations: Switching between WhatsApp conversations and keeping track
-  of booking details and changes.
-- Technology comfort: Comfortable with messaging apps and basic computer
-  tools; prefers a simple calendar with clear labels and statuses.
-- Quote: "I need to see all appointments in one place so I can confirm
-  bookings without mixing up times."
+### My Appointments
 
-## Must Have Features
+![My Appointments](screenshots/my-appointments.png)
 
-1. Service catalog with descriptions, prices, and estimated durations for
-   haircuts, hairstyling, and hair coloring.
-2. Appointment request form collecting client name, phone, email, service,
-   date, and time, with acknowledgment of the cancellation policy.
-3. Availability rules that account for service duration and existing bookings.
-   Appointments must fit within Tuesday–Saturday, 9 a.m.–6 p.m., and be
-   requested between 24 hours and 30 days ahead.
-4. My Appointments page showing appointment details and current status.
-5. Staff calendar showing pending requests and scheduled appointments,
-   allowing staff to check availability and assign a stylist.
-6. Appointment status management for the receptionist and manager:
-   pending requests can be confirmed or canceled, and confirmed appointments
-   can be completed or canceled.
-7. Services administration allowing the manager to add or update service
-   descriptions, prices, and durations.
+### Staff Calendar with status buttons
 
-## Not in This Prototype
+![Staff Calendar with status buttons](screenshots/staff-calendar.png)
 
-- Online payments, deposits, or cancellation fees.
-- Automated SMS or email notifications and reminders.
-- A native iOS or Android mobile app.
-- Loyalty points, memberships, or rewards.
-- Client selection of a specific stylist.
-- A Spanish-language interface in the initial version.
+## Run locally
 
-## Current Implementation
+From a terminal, clone the repository and install its pinned dependencies:
 
-The Assignment 1.1 application currently provides two Flask routes:
-- `/`: Displays the welcome message.
-- `/about`: Displays the salon description.
+```bash
+git clone https://github.com/juanosorio-alt/egn475-salon-osorio.git
+cd egn475-salon-osorio
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
 
-The booking features above define the planned prototype scope.
+Initialize a **fresh** database and start the development server:
 
-## Run the Current Application on macOS
+```bash
+python -m flask --app app init-db
+python -m flask --app app run --debug
+```
 
-With Python 3.12 installed, run these commands from the project folder:
+Open <http://127.0.0.1:5000>. The local app uses a development-only fallback
+for `SECRET_KEY`; configure a private environment value for deployment.
 
-    python3.12 -m venv .venv
-    source .venv/bin/activate
-    python -m pip install flask
-    python -m flask --app app run --debug
+### Database warning
 
-If the virtual environment already exists and Flask is installed,
-only activate it and run the final command.
+`init-db` is for a fresh database only. It applies `schema.sql`, which drops
+and recreates the `appointments`, `services`, and `users` tables before
+inserting sample services and appointments. It also prompts for a password
+and creates the initial `staff` account. Running it against an existing
+database deletes its data.
+
+There is no separate seed command: the sample catalog and appointments are
+inserted by `init-db`.
+
+## Demo accounts
+
+Replace the placeholders below locally with **demo-only** passwords. Do not
+use personal or production passwords, and do not commit real credentials.
+
+| Account | Username | Password |
+| --- | --- | --- |
+| Client | `clientdemo` | `12345678` |
+| Staff | `staff` | `12345678` |
+
+`init-db` creates the `staff` account and asks you to choose its password.
+It does not create `clientdemo`; register that client account from the
+application's **Register** page using your demo-only password.
+
+## How Copilot was used
+
+GitHub Copilot was used as a development assistant to inspect the Flask
+application, support debugging and deployment preparation, and review test
+results. Suggestions and documented behavior were checked against the
+project's code and tests.
+
+## Known limitations and next steps
+
+- Booking currently collects a client name and optional note, but not phone
+  or email contact details.
+- Scheduling checks the submitted date and time and prevents duplicate
+  requested/confirmed start times. It does not enforce a booking window or
+  business days, or check overlaps using each service's duration. A next step
+  is to implement and test the salon's full availability rules.
+- Appointment tables require horizontal scrolling on phones. A future
+  improvement could present each appointment as a compact mobile card.
+- There are no online payments, automated email/SMS notifications, or
+  stylist assignment.
+- The requested application screenshots still need to be captured and added.
+
+## PythonAnywhere deployment overview
+
+- Create the PythonAnywhere web app with **Python 3.12** and configure its
+  virtualenv to use Python 3.12. Install the packages from
+  `requirements.txt` in that environment.
+- In the WSGI configuration, add the project directory to Python's import
+  path and expose the Flask app as `application` (import `app` from the
+  project's `app.py`).
+- Set `SECRET_KEY` privately in the server-side WSGI/environment configuration
+  before importing the app. Never put the deployment secret in this README or
+  commit it to the repository.
+- The default SQLite database is an absolute path inside `app.instance_path`
+  (`salon.sqlite`); the app creates the instance directory if needed. Ensure
+  the PythonAnywhere app can write to it, and initialize it only when the
+  server database is fresh. `init-db` deletes existing database data.
+- In the PythonAnywhere **Static files** configuration, map URL
+  `/static/` to the project's `static/` directory.
+- Reload the web app after changing its WSGI configuration or deploying code.
